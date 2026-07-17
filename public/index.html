@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GestureML — Jyothis CR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #03040a;
+      --glass: rgba(8,10,28,0.65);
+      --glass2: rgba(12,15,35,0.8);
+      --border: rgba(120,130,255,0.12);
+      --border-glow: rgba(130,120,255,0.45);
+      --text: #e8eaf6;
+      --muted: #5a6080;
+      --muted2: #7b85b0;
+      --purple: #7c6ff7;
+      --violet: #a78bfa;
+      --cyan: #22d3ee;
+      --teal: #2dd4bf;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --green: #4ade80;
+      --circle-col: #f59e0b;
+      --wave-col: #22d3ee;
+      --idle-col: #4ade80;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ═══ ANIMATED BACKGROUND ═══ */
+    #bg-canvas {
+      position: fixed; inset: 0; z-index: 0;
+      pointer-events: none;
+    }
+    .bg-overlay {
+      position: fixed; inset: 0; z-index: 1;
+      background:
+        radial-gradient(ellipse 70% 50% at 15% 10%, rgba(124,111,247,0.18) 0%, transparent 55%),
+        radial-gradient(ellipse 50% 70% at 85% 90%, rgba(34,211,238,0.13) 0%, transparent 55%),
+        radial-gradient(ellipse 60% 40% at 50% 50%, rgba(167,139,250,0.06) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    /* grid lines */
+    .bg-grid {
+      position: fixed; inset: 0; z-index: 1;
+      background-image:
+        linear-gradient(rgba(124,111,247,0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,111,247,0.045) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+      mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
+    }
+
+    /* ═══ LAYOUT ═══ */
+    #app {
+      position: relative; z-index: 2;
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 0 20px 80px;
+    }
+
+    /* ═══ HEADER ═══ */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 0 24px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 28px;
+      flex-wrap: wrap; gap: 14px;
+    }
+    .logo-group { display: flex; align-items: center; gap: 14px; }
+    .logo-orb {
+      width: 42px; height: 42px; border-radius: 13px;
+      background: linear-gradient(135deg, var(--purple), var(--violet));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 0 24px rgba(124,111,247,0.5), inset 0 1px 0 rgba(255,255,255,0.15);
+      flex-shrink: 0;
+    }
+    .logo-text-wrap { display: flex; flex-direction: column; gap: 1px; }
+    .logo-name {
+      font-size: 20px; font-weight: 700; letter-spacing: -0.5px;
+      background: linear-gradient(100deg, #c4b5fd, #818cf8, #67e8f9);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .logo-sub {
+      font-size: 11px; font-weight: 400; color: var(--muted);
+      letter-spacing: 0.6px; text-transform: uppercase;
+    }
+    .header-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .hbadge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px; font-weight: 600;
+      padding: 5px 11px; border-radius: 99px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.03);
+      color: var(--muted2);
+      text-transform: uppercase; letter-spacing: 0.4px;
+      transition: all 0.3s;
+    }
+    .hbadge.on  { color: #86efac; border-color: rgba(74,222,128,0.3); background: rgba(74,222,128,0.07); }
+    .hbadge.err { color: #fca5a5; border-color: rgba(244,63,94,0.3); background: rgba(244,63,94,0.07); }
+
+    /* ═══ HERO SECTION ═══ */
+    .hero {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 24px; margin-bottom: 28px; flex-wrap: wrap;
+    }
+    .hero-left { flex: 1; min-width: 260px; }
+    .hero-eyebrow {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 2px; color: var(--purple);
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 10px;
+    }
+    .hero-eyebrow::before {
+      content: '';
+      display: inline-block;
+      width: 20px; height: 2px;
+      background: linear-gradient(90deg, var(--purple), var(--violet));
+      border-radius: 2px;
+    }
+    .hero-title {
+      font-size: clamp(26px, 4vw, 38px); font-weight: 900;
+      letter-spacing: -1.2px; line-height: 1.1;
+      margin-bottom: 10px;
+    }
+    .hero-title span {
+      background: linear-gradient(135deg, #c4b5fd 0%, #818cf8 40%, #67e8f9 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero-desc { font-size: 14px; color: var(--muted2); line-height: 1.6; max-width: 420px; }
+    .btn-start {
+      display: inline-flex; align-items: center; gap: 10px;
+      background: linear-gradient(135deg, #6d59f5, #8b5cf6);
+      color: #fff; font-family: 'Outfit', sans-serif;
+      font-size: 15px; font-weight: 600;
+      border: none; border-radius: 14px;
+      padding: 14px 30px; cursor: pointer;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.1) inset,
+                  0 4px 32px rgba(109,89,245,0.45);
+      transition: all 0.25s; white-space: nowrap; margin-top: 20px;
+    }
+    .btn-start:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(255,255,255,0.15) inset, 0 8px 40px rgba(109,89,245,0.6); }
+    .btn-start:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-dot {
+      width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,0.7);
+      animation: blink 1.4s infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* ═══ GRID ═══ */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+    }
+    .col-12 { grid-column: span 12; }
+    .col-8  { grid-column: span 8; }
+    .col-4  { grid-column: span 4; }
+    .col-6  { grid-column: span 6; }
+    .col-5  { grid-column: span 5; }
+    .col-7  { grid-column: span 7; }
+    @media(max-width:768px) {
+      .col-8,.col-4,.col-6,.col-5,.col-7 { grid-column: span 12; }
+    }
+
+    /* ═══ CARD ═══ */
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 22px 24px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      position: relative; overflow: hidden;
+      transition: border-color 0.4s;
+    }
+    .card::after {
+      content: '';
+      position: absolute; inset: 0; border-radius: inherit;
+      background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, transparent 50%);
+      pointer-events: none;
+    }
+    .card-title {
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1.4px; color: var(--muted);
+      margin-bottom: 16px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .card-title-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--purple), var(--violet));
+    }
+
+    /* ═══ WAVEFORM ═══ */
+    #waveform {
+      width: 100%; height: 100px;
+      border-radius: 12px;
+      background: rgba(0,0,0,0.4);
+      display: block;
+    }
+    .wave-legend { display: flex; gap: 18px; margin-top: 10px; }
+    .wl-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .wl-dot { width: 7px; height: 7px; border-radius: 50%; }
+
+    /* ═══ GESTURE CARD ═══ */
+    .gesture-card {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      min-height: 220px; gap: 8px;
+      text-align: center;
+    }
+    .ges-emoji-ring {
+      width: 80px; height: 80px; border-radius: 50%;
+      border: 2px solid rgba(124,111,247,0.25);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 36px;
+      background: rgba(124,111,247,0.06);
+      transition: all 0.4s;
+      box-shadow: 0 0 0 8px rgba(124,111,247,0.04);
+      margin-bottom: 4px;
+    }
+    .ges-label-tiny { font-size: 10.5px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); }
+    .ges-name {
+      font-size: 40px; font-weight: 900; letter-spacing: -1.5px;
+      background: linear-gradient(135deg, #c4b5fd, #818cf8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      transition: all 0.3s; min-height: 52px;
+      display: flex; align-items: center;
+    }
+    .ges-name.circle { background: linear-gradient(135deg, #fbbf24, #f59e0b); -webkit-background-clip: text; }
+    .ges-name.wave   { background: linear-gradient(135deg, #67e8f9, #22d3ee); -webkit-background-clip: text; }
+    .ges-name.idle   { background: linear-gradient(135deg, #86efac, #4ade80); -webkit-background-clip: text; }
+    .conf-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px; font-weight: 600;
+      padding: 5px 16px; border-radius: 99px;
+      border: 1px solid rgba(120,130,255,0.18);
+      background: rgba(120,130,255,0.07);
+      color: var(--muted2); transition: all 0.3s;
+    }
+    .conf-pill.lit { color: #86efac; border-color: rgba(74,222,128,0.35); background: rgba(74,222,128,0.08); }
+
+    /* glow states on card */
+    .card.glow-circle { border-color: rgba(245,158,11,0.4); box-shadow: 0 0 40px rgba(245,158,11,0.12); }
+    .card.glow-wave   { border-color: rgba(34,211,238,0.4); box-shadow: 0 0 40px rgba(34,211,238,0.12); }
+    .card.glow-idle   { border-color: rgba(74,222,128,0.4); box-shadow: 0 0 40px rgba(74,222,128,0.12); }
+
+    /* ═══ PROBABILITY BARS ═══ */
+    .probs { display: flex; flex-direction: column; gap: 18px; }
+    .prob-row { display: flex; flex-direction: column; gap: 7px; }
+    .prob-head { display: flex; justify-content: space-between; align-items: center; }
+    .prob-label { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .prob-emoji { font-size: 15px; }
+    .prob-pct {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px; font-weight: 600; color: var(--muted2); transition: color 0.3s;
+    }
+    .prob-track {
+      height: 7px; border-radius: 99px;
+      background: rgba(255,255,255,0.05); overflow: hidden;
+      position: relative;
+    }
+    .prob-fill {
+      height: 100%; border-radius: 99px; width: 0%;
+      transition: width 0.35s cubic-bezier(0.4,0,0.2,1);
+      position: relative;
+    }
+    .prob-fill::after {
+      content: ''; position: absolute; right: 0; top: 50%;
+      transform: translateY(-50%);
+      width: 6px; height: 6px; border-radius: 50%;
+      background: inherit; filter: brightness(1.6);
+      box-shadow: 0 0 8px currentColor;
+    }
+    .prob-fill.circle { background: linear-gradient(90deg, #b45309, #f59e0b); }
+    .prob-fill.wave   { background: linear-gradient(90deg, #0e7490, #22d3ee); }
+    .prob-fill.idle   { background: linear-gradient(90deg, #15803d, #4ade80); }
+
+    /* ═══ SENSOR READINGS ═══ */
+    .sensor-axes { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+    .axis-box {
+      border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px 10px;
+      text-align: center; background: rgba(0,0,0,0.25);
+      transition: border-color 0.2s;
+    }
+    .axis-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 6px; }
+    .axis-val { font-family: 'JetBrains Mono', monospace; font-size: 17px; font-weight: 600; transition: all 0.15s; }
+    .axis-box.ax-x { border-color: rgba(248,113,113,0.2); }
+    .axis-box.ax-x .axis-lbl { color: #f87171; }
+    .axis-box.ax-x .axis-val { color: #fca5a5; }
+    .axis-box.ax-y { border-color: rgba(134,239,172,0.2); }
+    .axis-box.ax-y .axis-lbl { color: #86efac; }
+    .axis-box.ax-y .axis-val { color: #bbf7d0; }
+    .axis-box.ax-z { border-color: rgba(125,211,252,0.2); }
+    .axis-box.ax-z .axis-lbl { color: #7dd3fc; }
+    .axis-box.ax-z .axis-val { color: #bae6fd; }
+    .sensor-mode-row { display: flex; gap: 8px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+    .mode-label { font-size: 12px; color: var(--muted); }
+    .mode-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px; font-weight: 600;
+      padding: 4px 11px; border-radius: 99px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.03);
+      color: var(--muted2); transition: all 0.3s;
+    }
+    .mode-badge.on { color: #86efac; border-color: rgba(74,222,128,0.3); background: rgba(74,222,128,0.07); }
+
+    /* ═══ STATS ═══ */
+    .stats-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+    .stat-box {
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px 14px; text-align: center;
+      background: rgba(0,0,0,0.2);
+      transition: border-color 0.3s;
+    }
+    .stat-num {
+      font-size: 30px; font-weight: 900; letter-spacing: -1.5px;
+      background: linear-gradient(135deg, #c4b5fd, #818cf8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 4px;
+    }
+    .stat-lbl { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+
+    /* ═══ HISTORY ═══ */
+    .hist-list {
+      display: flex; flex-direction: column; gap: 7px;
+      max-height: 200px; overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: rgba(124,111,247,0.2) transparent;
+    }
+    .hist-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-radius: 12px;
+      background: rgba(255,255,255,0.025);
+      border: 1px solid rgba(120,130,255,0.08);
+      font-size: 13px; animation: fadeSlide 0.3s ease;
+      transition: background 0.2s;
+    }
+    .hist-item:hover { background: rgba(255,255,255,0.04); }
+    @keyframes fadeSlide { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:none} }
+    .hist-ges { font-weight: 600; display: flex; align-items: center; gap: 7px; }
+    .hist-conf { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: var(--muted2); }
+    .hist-time { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); }
+    .hist-empty { text-align: center; color: var(--muted); font-size: 14px; padding: 28px 0; }
+
+    /* ═══ STATUS BAR ═══ */
+    .status-bar {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px; color: var(--muted);
+      padding: 10px 18px; border-radius: 12px;
+      background: rgba(0,0,0,0.35); border: 1px solid var(--border);
+      display: flex; align-items: center; gap: 8px;
+      margin-top: 4px; grid-column: span 12;
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+    .status-dot.live { background: #4ade80; box-shadow: 0 0 8px rgba(74,222,128,0.7); animation: blink 1.2s infinite; }
+
+    /* ═══ CREDIT FOOTER ═══ */
+    footer {
+      position: relative; z-index: 2;
+      display: flex; align-items: center; justify-content: center;
+      gap: 12px; padding: 28px 20px 32px;
+      border-top: 1px solid var(--border);
+      margin-top: 20px;
+    }
+    .credit-ring {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--purple), var(--violet), var(--cyan));
+      padding: 2px;
+      flex-shrink: 0;
+    }
+    .credit-inner {
+      width: 100%; height: 100%; border-radius: 50%;
+      background: var(--bg);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 800;
+      background-clip: padding-box;
+    }
+    .credit-text { font-size: 13px; color: var(--muted2); }
+    .credit-name {
+      font-weight: 700;
+      background: linear-gradient(90deg, #c4b5fd, #67e8f9);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+
+    /* ═══ DECORATIVE ORBS ═══ */
+    .orb {
+      position: fixed; border-radius: 50%; pointer-events: none; z-index: 0;
+      filter: blur(80px); opacity: 0.18;
+    }
+    .orb1 { width: 500px; height: 500px; background: var(--purple); top: -180px; left: -100px; animation: drift1 18s ease-in-out infinite; }
+    .orb2 { width: 420px; height: 420px; background: var(--cyan); bottom: -160px; right: -80px; animation: drift2 22s ease-in-out infinite; }
+    .orb3 { width: 300px; height: 300px; background: var(--violet); top: 40%; left: 40%; transform: translate(-50%,-50%); animation: drift3 26s ease-in-out infinite; opacity: 0.1; }
+    @keyframes drift1 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(40px,30px)} }
+    @keyframes drift2 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(-30px,-25px)} }
+    @keyframes drift3 { 0%,100%{transform:translate(-50%,-50%)} 50%{transform:translate(-46%,-54%)} }
+
+    /* ═══ CLEAR BTN ═══ */
+    .clear-btn {
+      background: none; border: 1px solid var(--border); color: var(--muted);
+      border-radius: 8px; padding: 3px 11px; font-size: 11px;
+      cursor: pointer; font-family: 'Outfit', sans-serif; transition: all 0.2s;
+    }
+    .clear-btn:hover { border-color: rgba(124,111,247,0.35); color: var(--muted2); }
+
+    /* ═══ SPARKLINE strip inside history header ═══ */
+    .card-head-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+
+<!-- DECORATIVE ORBS -->
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<!-- ANIMATED PARTICLE BACKGROUND -->
+<canvas id="bg-canvas"></canvas>
+<div class="bg-overlay"></div>
+<div class="bg-grid"></div>
+
+<div id="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-group">
+      <div class="logo-orb">🤖</div>
+      <div class="logo-text-wrap">
+        <div class="logo-name">GestureML</div>
+        <div class="logo-sub">Edge Impulse · WebAssembly · Real-Time</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="hbadge" id="hb-model">Model Loading…</span>
+      <span class="hbadge" id="hb-sensor">Sensor Off</span>
+      <span class="hbadge" id="hb-fps">0 fps</span>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-left">
+      <div class="hero-eyebrow">Motion Intelligence</div>
+      <h1 class="hero-title">Real-Time Gesture<br><span>Classifier</span></h1>
+      <p class="hero-desc">Live accelerometer data fed into a neural network running entirely inside your browser via WebAssembly — no cloud, no latency.</p>
+      <button class="btn-start" id="btn-start">
+        <div class="btn-dot" id="btn-dot"></div>
+        <span id="btn-label">Start Sensors</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- GRID -->
+  <div class="grid">
+
+    <!-- WAVEFORM -->
+    <div class="card col-12" style="padding-bottom:18px;">
+      <div class="card-title"><div class="card-title-dot"></div>Live Accelerometer Waveform</div>
+      <canvas id="waveform"></canvas>
+      <div class="wave-legend">
+        <div class="wl-item"><div class="wl-dot" style="background:#f87171"></div>X-axis</div>
+        <div class="wl-item"><div class="wl-dot" style="background:#86efac"></div>Y-axis</div>
+        <div class="wl-item"><div class="wl-dot" style="background:#7dd3fc"></div>Z-axis</div>
+      </div>
+    </div>
+
+    <!-- GESTURE DISPLAY -->
+    <div class="card col-5 gesture-card" id="gesture-card">
+      <div class="ges-emoji-ring" id="ges-ring">🤚</div>
+      <div class="ges-label-tiny">Detected Gesture</div>
+      <div class="ges-name" id="ges-name">Waiting…</div>
+      <div class="conf-pill" id="conf-pill">CONFIDENCE —</div>
+    </div>
+
+    <!-- PROBABILITIES -->
+    <div class="card col-7">
+      <div class="card-title"><div class="card-title-dot"></div>Class Probabilities</div>
+      <div class="probs">
+        <div class="prob-row">
+          <div class="prob-head">
+            <span class="prob-label"><span class="prob-emoji">⭕</span> Circle</span>
+            <span class="prob-pct" id="pct-circle">0.0%</span>
+          </div>
+          <div class="prob-track"><div class="prob-fill circle" id="bar-circle"></div></div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-head">
+            <span class="prob-label"><span class="prob-emoji">🌊</span> Wave</span>
+            <span class="prob-pct" id="pct-wave">0.0%</span>
+          </div>
+          <div class="prob-track"><div class="prob-fill wave" id="bar-wave"></div></div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-head">
+            <span class="prob-label"><span class="prob-emoji">😴</span> Idle</span>
+            <span class="prob-pct" id="pct-idle">0.0%</span>
+          </div>
+          <div class="prob-track"><div class="prob-fill idle" id="bar-idle"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SENSOR VALUES -->
+    <div class="card col-6">
+      <div class="card-title"><div class="card-title-dot"></div>Sensor Readings</div>
+      <div class="sensor-axes">
+        <div class="axis-box ax-x"><div class="axis-lbl">X</div><div class="axis-val" id="sv-x">—</div></div>
+        <div class="axis-box ax-y"><div class="axis-lbl">Y</div><div class="axis-val" id="sv-y">—</div></div>
+        <div class="axis-box ax-z"><div class="axis-lbl">Z</div><div class="axis-val" id="sv-z">—</div></div>
+      </div>
+      <div class="sensor-mode-row">
+        <span class="mode-label">Mode:</span>
+        <span class="mode-badge" id="mode-badge">Not started</span>
+      </div>
+    </div>
+
+    <!-- SESSION STATS -->
+    <div class="card col-6">
+      <div class="card-title"><div class="card-title-dot"></div>Session Stats</div>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-num" id="st-total">0</div><div class="stat-lbl">Predictions</div></div>
+        <div class="stat-box"><div class="stat-num" id="st-top">—</div><div class="stat-lbl">Top Gesture</div></div>
+        <div class="stat-box"><div class="stat-num" id="st-avg">—</div><div class="stat-lbl">Avg Conf.</div></div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="card col-12">
+      <div class="card-head-row">
+        <div class="card-title" style="margin-bottom:0;"><div class="card-title-dot"></div>Prediction History</div>
+        <button class="clear-btn" onclick="clearAll()">Clear</button>
+      </div>
+      <div class="hist-list" id="hist-list">
+        <div class="hist-empty" id="hist-empty">No predictions yet — press Start Sensors and perform a gesture.</div>
+      </div>
+    </div>
+
+    <!-- STATUS BAR -->
+    <div class="status-bar col-12">
+      <div class="status-dot" id="s-dot"></div>
+      <span id="status-txt">System idle — press Start Sensors to begin</span>
+    </div>
+
+  </div><!-- /grid -->
+</div><!-- /app -->
+
+<!-- FOOTER CREDIT -->
+<footer>
+  <div class="credit-ring">
+    <div class="credit-inner">J</div>
+  </div>
+  <div class="credit-text">
+    Crafted by <span class="credit-name">Jyothis CR</span> · Edge ML Internship Project · GestureML
+  </div>
+</footer>
+
+<!-- EDGE IMPULSE WASM -->
+<script src="edge-impulse-standalone.js"></script>
+<script src="run-impulse.js"></script>
+
+<script>
+/* ── BACKGROUND PARTICLE SYSTEM ──────────────────────────────────── */
+(function() {
+  const c = document.getElementById('bg-canvas');
+  const cx = c.getContext('2d');
+  let W, H, pts = [];
+  const COLS = ['rgba(124,111,247,', 'rgba(34,211,238,', 'rgba(167,139,250,', 'rgba(45,212,191,'];
+
+  function resize() {
+    W = c.width  = window.innerWidth;
+    H = c.height = window.innerHeight;
+  }
+  resize(); window.addEventListener('resize', resize);
+
+  for (let i = 0; i < 55; i++) pts.push({
+    x: Math.random()*1920, y: Math.random()*1080,
+    vx: (Math.random()-.5)*.25, vy: (Math.random()-.5)*.25,
+    r: Math.random()*1.6+0.4,
+    col: COLS[Math.floor(Math.random()*COLS.length)],
+    a: Math.random()*0.5+0.2
+  });
+
+  function frame() {
+    cx.clearRect(0,0,W,H);
+    pts.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0) p.x = W; if (p.x > W) p.x = 0;
+      if (p.y < 0) p.y = H; if (p.y > H) p.y = 0;
+      cx.beginPath();
+      cx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      cx.fillStyle = p.col + p.a + ')';
+      cx.fill();
+    });
+    // draw connections
+    for (let i = 0; i < pts.length; i++) {
+      for (let j = i+1; j < pts.length; j++) {
+        const dx = pts[i].x-pts[j].x, dy = pts[i].y-pts[j].y;
+        const d = Math.sqrt(dx*dx+dy*dy);
+        if (d < 130) {
+          cx.beginPath();
+          cx.moveTo(pts[i].x, pts[i].y);
+          cx.lineTo(pts[j].x, pts[j].y);
+          cx.strokeStyle = 'rgba(124,111,247,' + (0.06*(1-d/130)) + ')';
+          cx.lineWidth = 0.6;
+          cx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+
+/* ── CONFIG ──────────────────────────────────────────────────────── */
+const FREQ      = 62.5;
+const WIN_MS    = 2000;
+const N_SAMPLES = Math.ceil(FREQ * WIN_MS / 1000);
+const BUF_SIZE  = N_SAMPLES * 3;
+const WAVE_LEN  = 220;
+
+/* ── STATE ───────────────────────────────────────────────────────── */
+let classifier = null, running = false;
+let buf = new Float32Array(BUF_SIZE), bPtr = 0;
+let lastX = 0, lastY = 0, lastZ = 0;
+let gravX = 0, gravY = 0, gravZ = 0;
+let predTimer = null, fpsTimer = null, fps = 0;
+let totalP = 0, confSum = 0, gCounts = {circle:0,wave:0,idle:0};
+let history = [], lastGes = '';
+
+const wxB = new Float32Array(WAVE_LEN);
+const wyB = new Float32Array(WAVE_LEN);
+const wzB = new Float32Array(WAVE_LEN);
+let wIdx = 0;
+
+/* ── WAVEFORM CANVAS ─────────────────────────────────────────────── */
+const wc = document.getElementById('waveform');
+const wcx = wc.getContext('2d');
+let wcW, wcH;
+function resizeWave() {
+  const dpr = window.devicePixelRatio||1;
+  wcW = wc.offsetWidth; wcH = wc.offsetHeight;
+  wc.width  = wcW * dpr; wc.height = wcH * dpr;
+  wcx.scale(dpr, dpr);
+}
+resizeWave();
+window.addEventListener('resize', resizeWave);
+
+function drawWave() {
+  requestAnimationFrame(drawWave);
+  wcx.clearRect(0,0,wcW,wcH);
+  wcx.fillStyle = 'rgba(0,0,0,0.4)';
+  wcx.fillRect(0,0,wcW,wcH);
+  // grid lines
+  wcx.setLineDash([3,7]);
+  wcx.strokeStyle = 'rgba(124,111,247,0.06)';
+  wcx.lineWidth = 1;
+  for (let i=1;i<4;i++) {
+    const y = (wcH/4)*i;
+    wcx.beginPath(); wcx.moveTo(0,y); wcx.lineTo(wcW,y); wcx.stroke();
+  }
+  wcx.setLineDash([]);
+  // center
+  wcx.strokeStyle = 'rgba(255,255,255,0.04)';
+  wcx.beginPath(); wcx.moveTo(0,wcH/2); wcx.lineTo(wcW,wcH/2); wcx.stroke();
+
+  const sc = running ? 12 : 3;
+  drawWaveLine(wcx, wxB, '#f87171', 1.0, sc);
+  drawWaveLine(wcx, wyB, '#86efac', 0.8, sc);
+  drawWaveLine(wcx, wzB, '#7dd3fc', 0.65, sc);
+}
+function drawWaveLine(ctx, buf, col, alpha, scale) {
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 1.8;
+  ctx.shadowColor = col;
+  ctx.shadowBlur = running ? 8 : 0;
+  ctx.beginPath();
+  for (let i=0;i<WAVE_LEN;i++) {
+    const idx = (wIdx+i)%WAVE_LEN;
+    const x = (i/WAVE_LEN)*wcW;
+    const y = wcH/2 - (buf[idx]||0)*scale;
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+}
+drawWave();
+
+/* ── MODEL INIT ──────────────────────────────────────────────────── */
+(async()=>{
+  try {
+    classifier = new EdgeImpulseClassifier();
+    await classifier.init();
+    const info = classifier.getProjectInfo();
+    setEl('hb-model', info.name+' v'+info.deploy_version, 'on');
+    status('✅ Model ready — press Start Sensors');
+  } catch(e) {
+    setEl('hb-model', 'Model Error', 'err');
+    status('❌ Model failed: '+e.message);
+  }
+})();
+
+/* ── HELPERS ─────────────────────────────────────────────────────── */
+function setEl(id, txt, cls) {
+  const el = document.getElementById(id);
+  el.textContent = txt;
+  if (cls) el.className = el.className.replace(/\bon\b|\berr\b/,'').trim()+' '+cls;
+}
+function status(msg, live=false) {
+  document.getElementById('status-txt').textContent = msg;
+  const d = document.getElementById('s-dot');
+  d.className = 'status-dot'+(live?' live':'');
+}
+
+/* ── SENSOR PIPELINE ─────────────────────────────────────────────── */
+document.getElementById('btn-start').onclick = async()=>{
+  if (running) { stopSensors(); return; }
+  await startSensors();
+};
+
+async function startSensors() {
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+    try {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') { status('❌ Permission denied'); return; }
+    } catch(e) { status('❌ '+e.message); return; }
+  }
+
+  let ok = false;
+  if ('LinearAccelerationSensor' in window) {
+    try {
+      const s = new LinearAccelerationSensor({frequency: FREQ});
+      s.addEventListener('reading', ()=>onAccel(s.x, s.y, s.z));
+      s.start();
+      setMode('Generic Sensor');
+      ok = true;
+    } catch(e) {}
+  }
+  if (!ok && typeof DeviceMotionEvent !== 'undefined') {
+    window.addEventListener('devicemotion', onDeviceMotion);
+    setMode('HW Motion…');
+    ok = true;
+  }
+  if (!ok) { status('❌ No motion sensor available'); return; }
+
+  running = true;
+  document.getElementById('btn-label').textContent = 'Stop Sensors';
+  document.getElementById('btn-dot').style.background = '#f43f5e';
+  document.getElementById('hb-sensor').textContent = 'Sensor ON';
+  document.getElementById('hb-sensor').className += ' on';
+
+  predTimer = setInterval(runInference, 1000/FREQ);
+  fpsTimer  = setInterval(()=>{ setEl('hb-fps', fps+' fps'); fps=0; }, 1000);
+  status('🟢 Sensors active — perform a gesture!', true);
+}
+
+function stopSensors() {
+  running = false;
+  window.removeEventListener('devicemotion', onDeviceMotion);
+  clearInterval(predTimer); clearInterval(fpsTimer);
+  document.getElementById('btn-label').textContent = 'Start Sensors';
+  document.getElementById('btn-dot').style.background = 'rgba(255,255,255,0.7)';
+  const hb = document.getElementById('hb-sensor');
+  hb.textContent = 'Sensor Off'; hb.className = hb.className.replace(' on','');
+  setMode('Not started');
+  status('Sensors stopped');
+}
+
+function setMode(m) {
+  const el = document.getElementById('mode-badge');
+  el.textContent = m;
+  el.className = 'mode-badge'+(m!=='Not started'?' on':'');
+}
+
+function onDeviceMotion(e) {
+  const a = e.acceleration;
+  if (a && a.x !== null) {
+    onAccel(a.x, a.y, a.z);
+    if (document.getElementById('mode-badge').textContent.includes('…')) setMode('HW Motion');
+  } else if (e.accelerationIncludingGravity) {
+    const ag = e.accelerationIncludingGravity;
+    const al = 0.8;
+    gravX = al*gravX+(1-al)*(ag.x||0);
+    gravY = al*gravY+(1-al)*(ag.y||0);
+    gravZ = al*gravZ+(1-al)*(ag.z||0);
+    onAccel(ag.x-gravX, ag.y-gravY, ag.z-gravZ);
+    if (document.getElementById('mode-badge').textContent.includes('…')) setMode('SW Filter');
+  }
+}
+
+function onAccel(x, y, z) {
+  lastX=x||0; lastY=y||0; lastZ=z||0;
+  buf[bPtr%BUF_SIZE]=lastX; buf[(bPtr+1)%BUF_SIZE]=lastY; buf[(bPtr+2)%BUF_SIZE]=lastZ;
+  bPtr=(bPtr+3)%BUF_SIZE;
+  wxB[wIdx]=lastX; wyB[wIdx]=lastY; wzB[wIdx]=lastZ;
+  wIdx=(wIdx+1)%WAVE_LEN;
+  fps++;
+  document.getElementById('sv-x').textContent = lastX.toFixed(2);
+  document.getElementById('sv-y').textContent = lastY.toFixed(2);
+  document.getElementById('sv-z').textContent = lastZ.toFixed(2);
+}
+
+/* ── INFERENCE ───────────────────────────────────────────────────── */
+async function runInference() {
+  if (!classifier || !running) return;
+  try {
+    const res = classifier.classify(Array.from(buf));
+    updateUI(res);
+  } catch(e) {}
+}
+
+const GMAP = {
+  circle: {emoji:'⭕', label:'Circle', cls:'circle'},
+  wave:   {emoji:'🌊', label:'Wave',   cls:'wave'},
+  idle:   {emoji:'😴', label:'Idle',   cls:'idle'},
+};
+
+function updateUI(res) {
+  if (!res?.results) return;
+  const probs = {};
+  res.results.forEach(r => probs[r.label.toLowerCase()] = r.value);
+
+  ['circle','wave','idle'].forEach(g=>{
+    const p = ((probs[g]||0)*100).toFixed(1);
+    document.getElementById('pct-'+g).textContent = p+'%';
+    document.getElementById('bar-'+g).style.width = p+'%';
+  });
+
+  const best = res.results.reduce((a,b)=>a.value>b.value?a:b);
+  const conf = (best.value*100).toFixed(1);
+  const key  = best.label.toLowerCase();
+  const meta = GMAP[key]||{emoji:'❓', label:best.label, cls:''};
+
+  const gn = document.getElementById('ges-name');
+  gn.textContent = meta.label;
+  gn.className = 'ges-name '+meta.cls;
+  document.getElementById('ges-ring').textContent = meta.emoji;
+
+  const cp = document.getElementById('conf-pill');
+  cp.textContent = 'CONF '+conf+'%';
+  cp.className = 'conf-pill'+(best.value>0.7?' lit':'');
+
+  const gc = document.getElementById('gesture-card');
+  gc.className = 'card col-5 gesture-card'+(best.value>0.6?' glow-'+meta.cls:'');
+
+  totalP++; confSum += best.value;
+  gCounts[key] = (gCounts[key]||0)+1;
+  document.getElementById('st-total').textContent = totalP;
+  const topG = Object.entries(gCounts).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('st-top').textContent = topG?(GMAP[topG[0]]?.emoji||''):'—';
+  document.getElementById('st-avg').textContent = (confSum/totalP*100).toFixed(0)+'%';
+
+  if (key !== lastGes && best.value > 0.65) {
+    lastGes = key;
+    addHistory(meta, conf);
+  }
+}
+
+function addHistory(meta, conf) {
+  const t = new Date().toLocaleTimeString('en-US',{hour12:false});
+  history.unshift({meta, conf, t});
+  if (history.length>25) history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const l = document.getElementById('hist-list');
+  const e = document.getElementById('hist-empty');
+  if (!history.length) { e.style.display='block'; l.innerHTML=''; l.appendChild(e); return; }
+  e.style.display='none';
+  l.innerHTML = history.map(h=>`
+    <div class="hist-item">
+      <span class="hist-ges">${h.meta.emoji} ${h.meta.label}</span>
+      <span class="hist-conf">${h.conf}%</span>
+      <span class="hist-time">${h.t}</span>
+    </div>`).join('');
+}
+
+function clearAll() {
+  history=[]; lastGes=''; totalP=0; confSum=0; gCounts={circle:0,wave:0,idle:0};
+  document.getElementById('st-total').textContent='0';
+  document.getElementById('st-top').textContent='—';
+  document.getElementById('st-avg').textContent='—';
+  renderHistory();
+}
+</script>
+</body>
+</html>
